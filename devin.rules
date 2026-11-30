@@ -25,6 +25,9 @@ docker-compose up -d postgres
 # Install dependencies
 pip install -r requirements.txt
 
+# Run tests
+pip install -r requirements-dev.txt && python -m pytest
+
 # Run ETL pipeline locally
 python main.py
 
@@ -40,6 +43,7 @@ docker-compose down
 Create `.env` file from `.env.example` with:
 - Database credentials (DB_NAME, DB_HOST, DB_PORT, DB_USER, DB_PASSWORD)
 - AWS credentials (aws_access_key_id, aws_secret_access_key_id)
+- S3 destination (S3_BUCKET, S3_EXPECTED_BUCKET_OWNER = 12-digit AWS account ID that owns the bucket; optional S3_KEY). The pipeline exits before extraction if either required value is missing.
 
 ## Code Style Guidelines
 
