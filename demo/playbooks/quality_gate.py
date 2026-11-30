@@ -49,7 +49,7 @@ class QualityGatePlaybook:
             decision = "REJECTED"
             action = "Data blocked due to critical quality failures. Fix critical issues before retry."
         elif score >= self.min_score * 0.8:
-            decision = "NEEDS_REMEDIATION"
+            decision = "REJECTED"
             action = (
                 "Data blocked from target system. "
                 "Remediate quality issues and re-run the gate before loading."
