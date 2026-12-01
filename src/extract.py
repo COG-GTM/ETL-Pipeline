@@ -85,7 +85,10 @@ def read_query_via_copy(conn, query):
         df = pd.read_csv(buffer, dtype=dtypes, keep_default_na=False, na_filter=False)
 
         for col, flag in zip(NULLABLE_TEXT_COLUMNS, null_flags):
-            df[col] = df[col].where(df.pop(flag) != 't', np.nan)
+            df[col] = df[col].where(df.pop(flag) != 't', None)
+        for col in TEXT_COLUMNS:
+            if df[col].isna().all():
+                df[col] = _all_null(df[col])
         for col in NUMERIC_COLUMNS:
             df[col] = _convert_distinct(df[col], lambda v: float(v) if v else np.nan, 'float64')
         for col in DATE_COLUMNS:
@@ -96,7 +99,17 @@ def read_query_via_copy(conn, query):
 
 
 def _convert_distinct(column, convert, dtype):
-    """Convert each distinct raw value once and broadcast the results back to every row."""
+    """
+    Convert each distinct raw value once and broadcast the results back to
+    every row.
+    """
+    if not (column != '').any():
+        return _all_null(column)
     codes, uniques = pd.factorize(column)
     converted = np.array([convert(v) for v in uniques], dtype=dtype)
     return pd.Series(converted[codes], index=column.index, dtype=dtype)
+
+
+def _all_null(column):
+    """A column with no non-NULL value is object of None, as pd.read_sql leaves it."""
+    return pd.Series([None] * len(column), index=column.index, dtype=object)
