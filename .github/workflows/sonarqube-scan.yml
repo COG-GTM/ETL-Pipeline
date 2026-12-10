@@ -227,7 +227,7 @@ jobs:
           set -euo pipefail
           echo "Triggering Devin AI for vulnerability remediation..."
 
-          FIX_BRANCH="devin/sonar-fix-pr-${PR_NUMBER}-${HEAD_SHA:0:12}"
+          FIX_BRANCH="devin/sonar-fix-pr-${PR_NUMBER}-${HEAD_SHA:0:12}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
 
           # Every value below is a validated number, SHA, repository slug or
           # allowlisted SonarCloud key. The PR branch name is sent only as the

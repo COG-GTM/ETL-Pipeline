@@ -175,6 +175,8 @@ def run_workflow(tmp_path, *, pull, files=None, issues=None, event="pull_request
             "GITHUB_OUTPUT": str(output_file),
             "STUB_FIXTURES": str(fixtures),
             "STUB_LOG": str(log),
+            "GITHUB_RUN_ID": "1234",
+            "GITHUB_RUN_ATTEMPT": "2",
         }
         env.update({k: _substitute(v, ctx) for k, v in (step.get("env") or {}).items()})
         script = tmp_path / f"{step_id}.sh"
@@ -217,6 +219,7 @@ def test_prompt_contains_no_pr_controlled_text(tmp_path):
     assert devin[0]["branch"] == MALICIOUS_BRANCH
     assert "AYabc123" in prompt and "pythonsecurity:S3649" in prompt
     assert HEAD_SHA in prompt
+    assert "devin/sonar-fix-pr-42-aaaaaaaaaaaa-1234-2" in prompt
 
 
 @pytest.mark.parametrize("association", ["CONTRIBUTOR", "FIRST_TIME_CONTRIBUTOR", "NONE", ""])
