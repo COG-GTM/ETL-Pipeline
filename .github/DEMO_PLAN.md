@@ -8,7 +8,7 @@ This demo showcases an automated security remediation pipeline:
 2. **SonarCloud** scans the PR and detects the vulnerability
 3. The Quality Gate **fails**, triggering a GitHub Action
 4. The workflow automatically creates a **Devin AI session** to remediate the issue
-5. Devin fixes the vulnerability on a new `devin/sonar-fix-pr-<N>-<sha>` branch, opens a fix PR into the PR branch, and posts a comment
+5. Devin fixes the vulnerability on a new `devin/sonar-fix-pr-<N>-<sha>-<run_id>-<attempt>` branch, opens a fix PR into the PR branch, and posts a comment
 6. The workflow re-runs, SonarCloud re-scans, and the Quality Gate **passes**
 
 ---
@@ -102,7 +102,7 @@ Devin will:
 - Clone the repo and check out the scanned commit of the PR
 - Look up the SonarCloud findings by issue key
 - Replace the string-formatted SQL with a parameterized query
-- Commit with `[devin-fix]` tag on a new `devin/sonar-fix-pr-<N>-<sha>` branch (never the PR's own branch)
+- Commit with `[devin-fix]` tag on a new `devin/sonar-fix-pr-<N>-<sha>-<run_id>-<attempt>` branch (never the PR's own branch)
 - Open a fix PR into the PR branch and comment on the original PR
 
 ### Step 5: Quality Gate passes
