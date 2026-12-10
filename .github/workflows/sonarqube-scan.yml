@@ -169,6 +169,11 @@ jobs:
             exit 1
           }
 
+          if [[ "$(jq -r '.projectStatus.status // ""' <<<"$QG_STATUS")" != "ERROR" ]]; then
+            echo "::error::SonarCloud does not report a failed quality gate (the gate check errored or timed out); Devin remediation not started"
+            exit 1
+          fi
+
           VULNERABILITIES=$(jq '[.issues[]? | select(.type=="VULNERABILITY")] | length' <<<"$ALL_ISSUES")
           BUGS=$(jq '[.issues[]? | select(.type=="BUG")] | length' <<<"$ALL_ISSUES")
           CODE_SMELLS=$(jq '[.issues[]? | select(.type=="CODE_SMELL")] | length' <<<"$ALL_ISSUES")
