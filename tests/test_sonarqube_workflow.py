@@ -136,7 +136,7 @@ def _parse_outputs(path):
 
 
 def run_workflow(tmp_path, *, pull, files=None, issues=None, event="pull_request", inputs=None, sonar_down=False,
-                 gate_status="ERROR"):
+                 gate_status="ERROR", event_head_sha=None):
     stub_dir = tmp_path / "bin"
     stub_dir.mkdir()
     curl = stub_dir / "curl"
@@ -155,7 +155,8 @@ def run_workflow(tmp_path, *, pull, files=None, issues=None, event="pull_request
         "server_url": "https://github.com",
         "head_ref": pull["head"]["ref"] if event == "pull_request" else "",
         "event": {"inputs": inputs or {}} if event == "workflow_dispatch" else {
-            "pull_request": {"number": pull["number"], "head": pull["head"]},
+            "pull_request": {"number": pull["number"],
+                             "head": {**pull["head"], "sha": event_head_sha or pull["head"]["sha"]}},
         },
     }
     ctx = {
@@ -271,3 +272,12 @@ def test_sonarcloud_api_error_does_not_start_devin(tmp_path):
 
 def test_gate_check_error_on_passing_gate_does_not_start_devin(tmp_path):
     assert run_workflow(tmp_path, pull=make_pull(), issues=MALICIOUS_ISSUES, gate_status="OK") == []
+
+
+def test_remediation_targets_the_commit_that_triggered_the_run(tmp_path):
+    newer_sha = "c" * 40
+    pull = make_pull()
+    pull["head"]["sha"] = newer_sha
+    devin = run_workflow(tmp_path, pull=pull, issues=MALICIOUS_ISSUES, event_head_sha=HEAD_SHA)
+    assert len(devin) == 1
+    assert HEAD_SHA in devin[0]["prompt"] and newer_sha not in devin[0]["prompt"]

@@ -36,6 +36,7 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           RAW_PR_NUMBER: ${{ github.event.inputs.pr_number || github.event.pull_request.number }}
           RAW_PR_BRANCH: ${{ github.event.inputs.pr_branch }}
+          EVENT_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
 
@@ -55,6 +56,9 @@ jobs:
           HEAD_SHA=$(jq -r '.head.sha // ""' <<<"$PR_JSON")
           BASE_SHA=$(jq -r '.base.sha // ""' <<<"$PR_JSON")
           AUTHOR_ASSOCIATION=$(jq -r '.author_association // ""' <<<"$PR_JSON")
+          # On pull_request events, scan the commit that triggered this run even if
+          # the PR has moved on since.
+          HEAD_SHA="${EVENT_HEAD_SHA:-$HEAD_SHA}"
 
           if [[ "$HEAD_REPO" != "$REPO" ]]; then
             echo "::error::Refusing to run: PR head is not a branch of $REPO (fork PRs are not supported)"
