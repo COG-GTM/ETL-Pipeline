@@ -322,10 +322,13 @@ jobs:
         if: steps.quality-gate.outcome == 'failure'
         env:
           IS_DEVIN_COMMIT: ${{ steps.check-devin.outputs.is_devin_commit }}
+          TRIGGER_OUTCOME: ${{ steps.trigger-devin.outcome }}
         run: |
           if [[ "$IS_DEVIN_COMMIT" == "true" ]]; then
             echo "Quality gate still failing after Devin remediation — human review required."
-          else
+          elif [[ "$TRIGGER_OUTCOME" == "success" ]]; then
             echo "Quality gate failed — Devin has been triggered for auto-remediation."
+          else
+            echo "Quality gate failed — Devin auto-remediation was not started; human review required."
           fi
           exit 1
