@@ -147,7 +147,7 @@ jobs:
 
       - name: Extract SonarCloud Issues
         id: extract-issues
-        if: steps.quality-gate.outcome == 'failure'
+        if: always() && steps.quality-gate.outcome == 'failure'
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           PR_NUMBER: ${{ steps.pr.outputs.pr_number }}
@@ -337,7 +337,7 @@ jobs:
             -d "$(jq -n --arg body "$COMMENT_BODY" '{body: $body}')"
 
       - name: Quality Gate Result
-        if: steps.quality-gate.outcome == 'failure'
+        if: always() && steps.quality-gate.outcome == 'failure'
         env:
           IS_DEVIN_COMMIT: ${{ steps.check-devin.outputs.is_devin_commit }}
           TRIGGER_OUTCOME: ${{ steps.trigger-devin.outcome }}
