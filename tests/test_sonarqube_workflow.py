@@ -65,7 +65,10 @@ fixtures = json.load(open(os.environ["STUB_FIXTURES"]))
 with open(os.environ["STUB_LOG"], "a") as log:
     log.write(json.dumps({{"url": url, "data": data}}) + "\n")
 if fixtures.get("sonar_down") and "sonarcloud.io" in url:
-    sys.exit(22)
+    if any(a.startswith("-") and not a.startswith("--") and "f" in a for a in args):
+        sys.exit(22)
+    print(json.dumps({{"errors": [{{"msg": "Insufficient privileges"}}]}}))
+    sys.exit(0)
 if "api.devin.ai" in url:
     body = {{"session_id": "devin-123", "url": "https://app.devin.ai/sessions/123"}}
 elif "/files" in url:
