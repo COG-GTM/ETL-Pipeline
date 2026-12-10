@@ -8,7 +8,7 @@ This demo showcases an automated security remediation pipeline:
 2. **SonarCloud** scans the PR and detects the vulnerability
 3. The Quality Gate **fails**, triggering a GitHub Action
 4. The workflow automatically creates a **Devin AI session** to remediate the issue
-5. Devin fixes the vulnerability, pushes to the PR branch, and posts a comment
+5. Devin fixes the vulnerability on a new `devin/sonar-fix-pr-<N>-<sha>` branch, opens a fix PR into the PR branch, and posts a comment
 6. The workflow re-runs, SonarCloud re-scans, and the Quality Gate **passes**
 
 ---
@@ -99,15 +99,15 @@ git push origin demo/add-region-filter
 ### Step 4: Devin remediates
 
 Devin will:
-- Clone the repo and check out the PR branch
-- Read the SonarCloud findings
+- Clone the repo and check out the scanned commit of the PR
+- Look up the SonarCloud findings by issue key
 - Replace the string-formatted SQL with a parameterized query
-- Commit with `[devin-fix]` tag and push
-- Post a comment on the PR explaining the fix
+- Commit with `[devin-fix]` tag on a new `devin/sonar-fix-pr-<N>-<sha>` branch (never the PR's own branch)
+- Open a fix PR into the PR branch and comment on the original PR
 
 ### Step 5: Quality Gate passes
 
-The push triggers the workflow again. This time:
+A maintainer reviews and merges the fix PR into the PR branch, which triggers the workflow again. This time:
 - SonarCloud scans and finds no new vulnerabilities
 - The Quality Gate passes
 - The `[devin-fix]` tag prevents another Devin session from being created
@@ -189,10 +189,10 @@ Quality Gate check                     │
                via API                 │
                       │                │
                       ▼                │
-               Devin fixes code        │
-               and pushes              │
+               Devin opens a fix PR    │
+               into the PR branch      │
                       │                │
                       ▼                │
-               PR updated ─────────────┘
+               Maintainer merges it ───┘
                (re-triggers scan)
 ```
