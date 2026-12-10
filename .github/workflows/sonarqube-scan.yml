@@ -151,13 +151,13 @@ jobs:
           set -euo pipefail
           echo "Extracting issues from SonarCloud for PR #$PR_NUMBER..."
 
-          ALL_ISSUES=$(curl -s -u "$SONAR_TOKEN:" \
+          ALL_ISSUES=$(curl -sf -u "$SONAR_TOKEN:" \
             "https://sonarcloud.io/api/issues/search?componentKeys=COG-GTM_ETL-Pipeline&pullRequest=$PR_NUMBER&resolved=false&ps=100")
 
-          QG_STATUS=$(curl -s -u "$SONAR_TOKEN:" \
+          QG_STATUS=$(curl -sf -u "$SONAR_TOKEN:" \
             "https://sonarcloud.io/api/qualitygates/project_status?projectKey=COG-GTM_ETL-Pipeline&pullRequest=$PR_NUMBER")
 
-          SECURITY_HOTSPOTS_RESP=$(curl -s -u "$SONAR_TOKEN:" \
+          SECURITY_HOTSPOTS_RESP=$(curl -sf -u "$SONAR_TOKEN:" \
             "https://sonarcloud.io/api/hotspots/search?projectKey=COG-GTM_ETL-Pipeline&pullRequest=$PR_NUMBER&ps=100")
 
           VULNERABILITIES=$(jq '[.issues[]? | select(.type=="VULNERABILITY")] | length' <<<"$ALL_ISSUES")

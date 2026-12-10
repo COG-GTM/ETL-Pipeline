@@ -64,6 +64,8 @@ data = args[args.index("-d") + 1] if "-d" in args else None
 fixtures = json.load(open(os.environ["STUB_FIXTURES"]))
 with open(os.environ["STUB_LOG"], "a") as log:
     log.write(json.dumps({{"url": url, "data": data}}) + "\n")
+if fixtures.get("sonar_down") and "sonarcloud.io" in url:
+    sys.exit(22)
 if "api.devin.ai" in url:
     body = {{"session_id": "devin-123", "url": "https://app.devin.ai/sessions/123"}}
 elif "/files" in url:
@@ -130,14 +132,14 @@ def _parse_outputs(path):
     return outputs
 
 
-def run_workflow(tmp_path, *, pull, files=None, issues=None, event="pull_request", inputs=None):
+def run_workflow(tmp_path, *, pull, files=None, issues=None, event="pull_request", inputs=None, sonar_down=False):
     stub_dir = tmp_path / "bin"
     stub_dir.mkdir()
     curl = stub_dir / "curl"
     curl.write_text(CURL_STUB.format(python=sys.executable))
     curl.chmod(curl.stat().st_mode | stat.S_IEXEC)
     fixtures = tmp_path / "fixtures.json"
-    fixtures.write_text(json.dumps({"pull": pull, "files": files or [], "issues": issues or []}))
+    fixtures.write_text(json.dumps({"pull": pull, "files": files or [], "issues": issues or [], "sonar_down": sonar_down}))
     log = tmp_path / "curl.log"
     log.touch()
 
@@ -256,3 +258,7 @@ def test_unusual_branch_name_still_scans_but_skips_devin(tmp_path):
     devin = run_workflow(tmp_path, pull=make_pull(ref="feature/etl+cleanup"), issues=MALICIOUS_ISSUES)
     assert devin == []
     assert (tmp_path / "extract-issues.out").read_text(), "SonarCloud steps should still run"
+
+
+def test_sonarcloud_api_error_does_not_start_devin(tmp_path):
+    assert run_workflow(tmp_path, pull=make_pull(), issues=MALICIOUS_ISSUES, sonar_down=True) == []
