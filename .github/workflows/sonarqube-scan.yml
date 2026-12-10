@@ -152,13 +152,22 @@ jobs:
           echo "Extracting issues from SonarCloud for PR #$PR_NUMBER..."
 
           ALL_ISSUES=$(curl -sf -u "$SONAR_TOKEN:" \
-            "https://sonarcloud.io/api/issues/search?componentKeys=COG-GTM_ETL-Pipeline&pullRequest=$PR_NUMBER&resolved=false&ps=100")
+            "https://sonarcloud.io/api/issues/search?componentKeys=COG-GTM_ETL-Pipeline&pullRequest=$PR_NUMBER&resolved=false&ps=100") || {
+            echo "::error::SonarCloud issues API request failed; Devin remediation not started"
+            exit 1
+          }
 
           QG_STATUS=$(curl -sf -u "$SONAR_TOKEN:" \
-            "https://sonarcloud.io/api/qualitygates/project_status?projectKey=COG-GTM_ETL-Pipeline&pullRequest=$PR_NUMBER")
+            "https://sonarcloud.io/api/qualitygates/project_status?projectKey=COG-GTM_ETL-Pipeline&pullRequest=$PR_NUMBER") || {
+            echo "::error::SonarCloud quality gate API request failed; Devin remediation not started"
+            exit 1
+          }
 
           SECURITY_HOTSPOTS_RESP=$(curl -sf -u "$SONAR_TOKEN:" \
-            "https://sonarcloud.io/api/hotspots/search?projectKey=COG-GTM_ETL-Pipeline&pullRequest=$PR_NUMBER&ps=100")
+            "https://sonarcloud.io/api/hotspots/search?projectKey=COG-GTM_ETL-Pipeline&pullRequest=$PR_NUMBER&ps=100") || {
+            echo "::error::SonarCloud hotspots API request failed; Devin remediation not started"
+            exit 1
+          }
 
           VULNERABILITIES=$(jq '[.issues[]? | select(.type=="VULNERABILITY")] | length' <<<"$ALL_ISSUES")
           BUGS=$(jq '[.issues[]? | select(.type=="BUG")] | length' <<<"$ALL_ISSUES")
