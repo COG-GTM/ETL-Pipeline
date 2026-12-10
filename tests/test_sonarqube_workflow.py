@@ -107,6 +107,8 @@ def _evaluate(expr, ctx):
             out.append(" and ")
         elif token == "||":
             out.append(" or ")
+        elif token == "always":
+            out.append(" (lambda: True) ")
         elif token in ("==", "!=", "(", ")") or token.startswith("'"):
             out.append(f" {token} ")
         else:

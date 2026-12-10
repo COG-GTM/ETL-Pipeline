@@ -147,7 +147,7 @@ jobs:
 
       - name: Extract SonarCloud Issues
         id: extract-issues
-        if: always() && steps.quality-gate.outcome == 'failure'
+        if: steps.quality-gate.outcome == 'failure'
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           PR_NUMBER: ${{ steps.pr.outputs.pr_number }}
