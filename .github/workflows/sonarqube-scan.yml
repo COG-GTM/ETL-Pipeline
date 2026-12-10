@@ -64,10 +64,6 @@ jobs:
             echo "::error::Refusing to run: pr_branch does not match the head branch of PR #$PR_NUMBER"
             exit 1
           fi
-          if ! [[ "$HEAD_REF" =~ ^[A-Za-z0-9._/-]{1,255}$ ]] || [[ "$HEAD_REF" == -* || "$HEAD_REF" == *..* ]]; then
-            echo "::error::Refusing to run: PR branch name contains unexpected characters"
-            exit 1
-          fi
           for sha in "$HEAD_SHA" "$BASE_SHA"; do
             if ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
               echo "::error::Refusing to run: unexpected commit SHA from the GitHub API"
@@ -78,7 +74,10 @@ jobs:
           # Devin fix branches are never remediated again, and only PRs opened by
           # repository owners, org members or collaborators may start a session.
           DEVIN_ALLOWED=false
-          if [[ "$HEAD_REF" == devin/sonar-fix-* ]]; then
+          if ! [[ "$HEAD_REF" =~ ^[A-Za-z0-9._/-]{1,255}$ ]] || [[ "$HEAD_REF" == -* || "$HEAD_REF" == *..* ]]; then
+            echo "::notice::Devin auto-remediation disabled: PR branch name has characters outside [A-Za-z0-9._/-]"
+            HEAD_REF=""
+          elif [[ "$HEAD_REF" == devin/sonar-fix-* ]]; then
             echo "::notice::Devin auto-remediation disabled: PR is itself a Devin fix branch"
           elif [[ "$AUTHOR_ASSOCIATION" =~ ^(OWNER|MEMBER|COLLABORATOR)$ ]]; then
             DEVIN_ALLOWED=true

