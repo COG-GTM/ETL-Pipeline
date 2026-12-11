@@ -66,10 +66,10 @@ def resolve(value):
     return re.sub(r"\$\{\{\s*(.*?)\s*\}\}", lambda m: EXPRESSIONS.get(m.group(1), ""), str(value))
 
 
-def run_trigger(tmp_path, overrides=None):
-    trigger = step("Trigger Devin Remediation")
+def run_step(tmp_path, name, overrides=None, curl_response=None):
+    st = step(name)
     bin_dir = tmp_path / "bin"
-    bin_dir.mkdir()
+    bin_dir.mkdir(exist_ok=True)
     captured = tmp_path / "curl_calls.jsonl"
     fake_curl = bin_dir / "curl"
     fake_curl.write_text(
@@ -78,22 +78,33 @@ def run_trigger(tmp_path, overrides=None):
         "args = sys.argv[1:]\n"
         "with open(os.environ['CURL_CAPTURE'], 'a') as f:\n"
         "    f.write(json.dumps(args) + '\\n')\n"
-        "print(json.dumps({'session_id': 'devin-test', 'url': 'https://app.devin.ai/sessions/test'}))\n"
+        "print(os.environ['CURL_RESPONSE'])\n"
     )
     fake_curl.chmod(fake_curl.stat().st_mode | stat.S_IEXEC)
 
-    env = {k: resolve(v) for k, v in (trigger.get("env") or {}).items()}
+    output = tmp_path / "github_output"
+    env = {k: resolve(v) for k, v in (st.get("env") or {}).items()}
     env.update(overrides or {})
     env.update(
         PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
         CURL_CAPTURE=str(captured),
-        GITHUB_OUTPUT=str(tmp_path / "github_output"),
+        CURL_RESPONSE=json.dumps(curl_response or {}),
+        GITHUB_OUTPUT=str(output),
     )
     result = subprocess.run(
-        ["bash", "-e", "-o", "pipefail", "-c", trigger["run"]],
+        ["bash", "-e", "-o", "pipefail", "-c", st["run"]],
         env=env, capture_output=True, text=True, timeout=60,
     )
     calls = [json.loads(line) for line in captured.read_text().splitlines()] if captured.exists() else []
+    outputs = dict(line.split("=", 1) for line in output.read_text().splitlines() if "=" in line) if output.exists() else {}
+    return result, calls, outputs
+
+
+def run_trigger(tmp_path, overrides=None):
+    result, calls, _ = run_step(
+        tmp_path, "Trigger Devin Remediation", overrides,
+        {"session_id": "devin-test", "url": "https://app.devin.ai/sessions/test"},
+    )
     return result, calls
 
 
@@ -138,9 +149,53 @@ def test_job_skips_fork_pull_requests():
     assert "workflow_dispatch" in condition
 
 
-def test_remediation_requires_trusted_author():
+def test_remediation_requires_trust_gate():
     condition = str(step("Trigger Devin Remediation").get("if", ""))
     assert "steps.trust.outputs.trusted == 'true'" in condition
-    trust = step("Check Remediation Eligibility")
-    assert trust.get("id") == "trust"
-    assert "author_association" in str(trust.get("env", {}).values())
+    assert step("Check Remediation Eligibility").get("id") == "trust"
+
+
+REPO = "COG-GTM/ETL-Pipeline"
+
+
+@pytest.mark.parametrize("head_repo, association, expected", [
+    (REPO, "OWNER", "true"),
+    (REPO, "MEMBER", "true"),
+    (REPO, "COLLABORATOR", "true"),
+    (REPO, "CONTRIBUTOR", "false"),
+    (REPO, "FIRST_TIME_CONTRIBUTOR", "false"),
+    (REPO, "NONE", "false"),
+    ("attacker/ETL-Pipeline", "OWNER", "false"),
+    ("attacker/ETL-Pipeline", "NONE", "false"),
+])
+def test_pull_request_eligibility(tmp_path, head_repo, association, expected):
+    result, _, outputs = run_step(tmp_path, "Check Remediation Eligibility", {
+        "EVENT_NAME": "pull_request", "HEAD_REPO": head_repo,
+        "AUTHOR_ASSOCIATION": association, "REPO": REPO,
+    })
+    assert result.returncode == 0, result.stderr
+    assert outputs["trusted"] == expected
+
+
+@pytest.mark.parametrize("pr_number, pr_branch, head_repo, head_ref, expected", [
+    ("42", "feature", REPO, "feature", "true"),
+    ("42", "feature", REPO, "other-branch", "false"),
+    ("42", "feature", "attacker/ETL-Pipeline", "feature", "false"),
+    ("42 x", "feature", REPO, "feature", "false"),
+])
+def test_workflow_dispatch_eligibility(tmp_path, pr_number, pr_branch, head_repo, head_ref, expected):
+    result, _, outputs = run_step(
+        tmp_path, "Check Remediation Eligibility",
+        {"EVENT_NAME": "workflow_dispatch", "REPO": REPO, "API_URL": "https://api.github.com",
+         "PR_NUMBER": pr_number, "PR_BRANCH": pr_branch},
+        {"head": {"ref": head_ref, "repo": {"full_name": head_repo}}},
+    )
+    assert result.returncode == 0, result.stderr
+    assert outputs["trusted"] == expected
+
+
+def test_prompt_forbids_running_pr_code(tmp_path):
+    _, calls = run_trigger(tmp_path)
+    prompt = json.loads(devin_request_body(calls))["prompt"]
+    assert "Do not run code, tests" in prompt
+    assert "Run any available linters or tests" not in prompt

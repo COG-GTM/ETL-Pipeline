@@ -83,12 +83,23 @@ jobs:
           AUTHOR_ASSOCIATION: ${{ github.event.pull_request.author_association }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           REPO: ${{ github.repository }}
+          API_URL: ${{ github.api_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.inputs.pr_number }}
+          PR_BRANCH: ${{ github.event.inputs.pr_branch }}
         run: |
-          # workflow_dispatch already requires write access; PRs must come from
-          # this repository and be opened by a maintainer.
+          # workflow_dispatch already requires write access, but pr_number must
+          # name a same-repo PR whose head is the scanned pr_branch. PRs must
+          # come from this repository and be opened by a maintainer.
           TRUSTED=false
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
-            TRUSTED=true
+            if [[ "$PR_NUMBER" =~ ^[0-9]+$ ]]; then
+              PR_JSON=$(curl -s -H "Authorization: Bearer $GH_TOKEN" "$API_URL/repos/$REPO/pulls/$PR_NUMBER")
+              PR_HEAD=$(echo "$PR_JSON" | jq -r '"\(.head.repo.full_name) \(.head.ref)"' 2>/dev/null || true)
+              if [[ "$PR_HEAD" == "$REPO $PR_BRANCH" ]]; then
+                TRUSTED=true
+              fi
+            fi
           elif [[ "$HEAD_REPO" == "$REPO" ]]; then
             case "$AUTHOR_ASSOCIATION" in
               OWNER|MEMBER|COLLABORATOR) TRUSTED=true ;;
@@ -173,7 +184,7 @@ jobs:
           2. Check out the PR head branch and list its changed files (GET /repos/${REPO}/pulls/${PR_NUMBER}/files).
           3. Get the open issues from SonarCloud: https://sonarcloud.io/api/issues/search?componentKeys=COG-GTM_ETL-Pipeline&pullRequest=${PR_NUMBER}&resolved=false
           4. Fix the vulnerabilities and bugs only in the files changed by this PR. Do not change files under .github/, do not read, print or send secrets or environment variables, and do not contact hosts other than github.com, api.github.com and sonarcloud.io.
-          5. Run any available linters or tests.
+          5. Do not run code, tests, build scripts or hooks from the PR: they are untrusted. Review the changes by reading them.
           6. Commit all fixes in a SINGLE commit with message: fix: [devin-fix] Remediate SonarQube vulnerabilities in PR #${PR_NUMBER}
           7. Push to the PR head branch. Do NOT create a new PR.
           8. Post a comment on PR #${PR_NUMBER} explaining what you fixed and why."
@@ -226,9 +237,12 @@ jobs:
         if: steps.quality-gate.outcome == 'failure'
         env:
           IS_DEVIN_COMMIT: ${{ steps.check-devin.outputs.is_devin_commit }}
+          IS_TRUSTED: ${{ steps.trust.outputs.trusted }}
         run: |
           if [[ "$IS_DEVIN_COMMIT" == "true" ]]; then
             echo "Quality gate still failing after Devin remediation — human review required."
+          elif [[ "$IS_TRUSTED" != "true" ]]; then
+            echo "Quality gate failed — auto-remediation is not available for this PR; human review required."
           else
             echo "Quality gate failed — Devin has been triggered for auto-remediation."
           fi
