@@ -17,6 +17,6 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install test dependencies
-        run: pip install pytest pyyaml
+        run: pip install pytest==9.2.0 pyyaml==6.0.4
       - name: Run tests
         run: python -m pytest tests -v
