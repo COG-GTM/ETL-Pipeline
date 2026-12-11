@@ -66,13 +66,13 @@ def resolve(value):
     return re.sub(r"\$\{\{\s*(.*?)\s*\}\}", lambda m: EXPRESSIONS.get(m.group(1), ""), str(value))
 
 
-def run_step(tmp_path, name, overrides=None, curl_response=None):
+def run_step(tmp_path, name, overrides=None, curl_response=None, keep_curl=False):
     st = step(name)
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
     captured = tmp_path / "curl_calls.jsonl"
     fake_curl = bin_dir / "curl"
-    fake_curl.write_text(
+    fake_curl.exists() and keep_curl or fake_curl.write_text(
         "#!/usr/bin/env python3\n"
         "import json, os, sys\n"
         "args = sys.argv[1:]\n"
@@ -192,6 +192,21 @@ def test_workflow_dispatch_eligibility(tmp_path, pr_number, pr_branch, head_repo
     )
     assert result.returncode == 0, result.stderr
     assert outputs["trusted"] == expected
+
+
+def test_dispatch_lookup_failure_is_not_eligible(tmp_path):
+    (tmp_path / "bin").mkdir()
+    failing_curl = tmp_path / "bin" / "curl"
+    failing_curl.write_text("#!/bin/sh\nexit 7\n")
+    failing_curl.chmod(0o755)
+    result, _, outputs = run_step(
+        tmp_path, "Check Remediation Eligibility",
+        {"EVENT_NAME": "workflow_dispatch", "REPO": REPO, "API_URL": "https://api.github.com",
+         "PR_NUMBER": "42", "PR_BRANCH": "feature"},
+        keep_curl=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert outputs["trusted"] == "false"
 
 
 def test_prompt_forbids_running_pr_code(tmp_path):

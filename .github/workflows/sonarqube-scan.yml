@@ -94,7 +94,7 @@ jobs:
           TRUSTED=false
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
             if [[ "$PR_NUMBER" =~ ^[0-9]+$ ]]; then
-              PR_JSON=$(curl -s -H "Authorization: Bearer $GH_TOKEN" "$API_URL/repos/$REPO/pulls/$PR_NUMBER")
+              PR_JSON=$(curl -s -H "Authorization: Bearer $GH_TOKEN" "$API_URL/repos/$REPO/pulls/$PR_NUMBER" || true)
               PR_HEAD=$(echo "$PR_JSON" | jq -r '"\(.head.repo.full_name) \(.head.ref)"' 2>/dev/null || true)
               if [[ "$PR_HEAD" == "$REPO $PR_BRANCH" ]]; then
                 TRUSTED=true
