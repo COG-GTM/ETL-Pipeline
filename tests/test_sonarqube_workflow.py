@@ -127,7 +127,7 @@ def test_devin_prompt_excludes_pr_controlled_text(tmp_path):
     assert "branch" not in payload
     assert re.search(r"head\.sha is not [0-9a-f]{40}", payload["prompt"])
     assert re.search(r"git checkout [0-9a-f]{40}\)", payload["prompt"])
-    assert "without --force" in payload["prompt"]
+    assert re.search(r"--force-with-lease=refs/heads/<head\.ref>:[0-9a-f]{40} ", payload["prompt"])
 
 
 def test_trigger_step_does_not_receive_untrusted_fields():
@@ -176,6 +176,7 @@ def test_pull_request_eligibility(tmp_path, head_repo, association, expected):
     result, _, outputs = run_step(tmp_path, "Check Remediation Eligibility", {
         "EVENT_NAME": "pull_request", "HEAD_REPO": head_repo,
         "AUTHOR_ASSOCIATION": association, "REPO": REPO,
+        "ACTOR": "maintainer", "PR_AUTHOR": "maintainer",
     })
     assert result.returncode == 0, result.stderr
     assert outputs["trusted"] == expected
@@ -196,6 +197,16 @@ def test_workflow_dispatch_eligibility(tmp_path, pr_number, pr_branch, head_repo
     )
     assert result.returncode == 0, result.stderr
     assert outputs["trusted"] == expected
+
+
+@pytest.mark.parametrize("actor", ["other-writer", ""])
+def test_push_by_someone_other_than_pr_author_is_not_eligible(tmp_path, actor):
+    result, _, outputs = run_step(tmp_path, "Check Remediation Eligibility", {
+        "EVENT_NAME": "pull_request", "HEAD_REPO": REPO, "AUTHOR_ASSOCIATION": "MEMBER",
+        "REPO": REPO, "ACTOR": actor, "PR_AUTHOR": "maintainer",
+    })
+    assert result.returncode == 0, result.stderr
+    assert outputs["trusted"] == "false"
 
 
 def test_dispatch_lookup_failure_is_not_eligible(tmp_path):

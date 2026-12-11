@@ -82,6 +82,8 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           AUTHOR_ASSOCIATION: ${{ github.event.pull_request.author_association }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          ACTOR: ${{ github.actor }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
           REPO: ${{ github.repository }}
           API_URL: ${{ github.api_url }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -90,7 +92,8 @@ jobs:
         run: |
           # workflow_dispatch already requires write access, but pr_number must
           # name a same-repo PR whose head is the scanned pr_branch. PRs must
-          # come from this repository and be opened by a maintainer.
+          # come from this repository, be opened by a maintainer, and the event
+          # (e.g. a push to the branch) must come from that same maintainer.
           TRUSTED=false
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
             if [[ "$PR_NUMBER" =~ ^[0-9]+$ ]]; then
@@ -100,7 +103,7 @@ jobs:
                 TRUSTED=true
               fi
             fi
-          elif [[ "$HEAD_REPO" == "$REPO" ]]; then
+          elif [[ "$HEAD_REPO" == "$REPO" && -n "$ACTOR" && "$ACTOR" == "$PR_AUTHOR" ]]; then
             case "$AUTHOR_ASSOCIATION" in
               OWNER|MEMBER|COLLABORATOR) TRUSTED=true ;;
             esac
@@ -191,7 +194,7 @@ jobs:
           4. Fix the vulnerabilities and bugs only in the files changed by this PR. Do not change files under .github/, do not read, print or send secrets or environment variables, and do not contact hosts other than github.com, api.github.com and sonarcloud.io.
           5. Do not run code, tests, build scripts or hooks from the PR: they are untrusted. Review the changes by reading them.
           6. Commit all fixes in a SINGLE commit with message: fix: [devin-fix] Remediate SonarQube vulnerabilities in PR #${PR_NUMBER}
-          7. Push your commit on top of ${SCANNED_SHA} to the PR head branch without --force (git push origin HEAD:refs/heads/<head.ref>). If the push is rejected because the branch moved, stop without changes. Do NOT create a new PR.
+          7. Push your commit on top of ${SCANNED_SHA} with git push --force-with-lease=refs/heads/<head.ref>:${SCANNED_SHA} origin HEAD:refs/heads/<head.ref>, so it only lands if the branch still points at ${SCANNED_SHA}. If the push is rejected, stop without changes. Never push any other way. Do NOT create a new PR.
           8. Post a comment on PR #${PR_NUMBER} explaining what you fixed and why."
 
           DEVIN_RESPONSE=$(curl -s -X POST "https://api.devin.ai/v1/sessions" \
