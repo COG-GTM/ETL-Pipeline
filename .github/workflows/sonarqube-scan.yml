@@ -186,12 +186,12 @@ jobs:
 
           ## Instructions
           1. Look up PR #${PR_NUMBER} with the GitHub REST API (GET /repos/${REPO}/pulls/${PR_NUMBER}). Stop without changes if head.repo.full_name is not ${REPO} or head.sha is not ${SCANNED_SHA} (the commit that was scanned).
-          2. Check out the PR head branch and list its changed files (GET /repos/${REPO}/pulls/${PR_NUMBER}/files).
-          3. Get the open issues from SonarCloud: https://sonarcloud.io/api/issues/search?componentKeys=COG-GTM_ETL-Pipeline&pullRequest=${PR_NUMBER}&resolved=false
+          2. Check out exactly commit ${SCANNED_SHA} (git fetch origin ${SCANNED_SHA} && git checkout ${SCANNED_SHA}), never the branch by name, and confirm git rev-parse HEAD is ${SCANNED_SHA}. List the changed files (GET /repos/${REPO}/pulls/${PR_NUMBER}/files).
+          3. Get the failed gate conditions (https://sonarcloud.io/api/qualitygates/project_status?projectKey=COG-GTM_ETL-Pipeline&pullRequest=${PR_NUMBER}) and the open issues (https://sonarcloud.io/api/issues/search?componentKeys=COG-GTM_ETL-Pipeline&pullRequest=${PR_NUMBER}&resolved=false) from SonarCloud.
           4. Fix the vulnerabilities and bugs only in the files changed by this PR. Do not change files under .github/, do not read, print or send secrets or environment variables, and do not contact hosts other than github.com, api.github.com and sonarcloud.io.
           5. Do not run code, tests, build scripts or hooks from the PR: they are untrusted. Review the changes by reading them.
           6. Commit all fixes in a SINGLE commit with message: fix: [devin-fix] Remediate SonarQube vulnerabilities in PR #${PR_NUMBER}
-          7. Push to the PR head branch. Do NOT create a new PR.
+          7. Push your commit on top of ${SCANNED_SHA} to the PR head branch without --force (git push origin HEAD:refs/heads/<head.ref>). If the push is rejected because the branch moved, stop without changes. Do NOT create a new PR.
           8. Post a comment on PR #${PR_NUMBER} explaining what you fixed and why."
 
           DEVIN_RESPONSE=$(curl -s -X POST "https://api.devin.ai/v1/sessions" \
@@ -230,7 +230,7 @@ jobs:
           **Devin Session:** [Monitor progress](${SESSION_URL})
           **SonarCloud:** [View dashboard](https://sonarcloud.io/dashboard?id=COG-GTM_ETL-Pipeline&pullRequest=${PR_NUMBER})
 
-          Devin will push a fix to this branch. The workflow will re-run automatically to verify the quality gate passes."
+          If this branch still points at the scanned commit, Devin will push a fix to it and the workflow will re-run to verify the quality gate. If the branch has moved on, Devin stops without changes."
 
           curl -s -X POST \
             -H "Authorization: Bearer $GH_TOKEN" \

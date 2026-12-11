@@ -126,6 +126,8 @@ def test_devin_prompt_excludes_pr_controlled_text(tmp_path):
     assert "#42" in payload["prompt"]
     assert "branch" not in payload
     assert re.search(r"head\.sha is not [0-9a-f]{40}", payload["prompt"])
+    assert re.search(r"git checkout [0-9a-f]{40}\)", payload["prompt"])
+    assert "without --force" in payload["prompt"]
 
 
 def test_trigger_step_does_not_receive_untrusted_fields():
