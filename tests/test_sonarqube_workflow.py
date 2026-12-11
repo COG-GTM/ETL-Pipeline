@@ -72,14 +72,15 @@ def run_step(tmp_path, name, overrides=None, curl_response=None, keep_curl=False
     bin_dir.mkdir(exist_ok=True)
     captured = tmp_path / "curl_calls.jsonl"
     fake_curl = bin_dir / "curl"
-    fake_curl.exists() and keep_curl or fake_curl.write_text(
-        "#!/usr/bin/env python3\n"
-        "import json, os, sys\n"
-        "args = sys.argv[1:]\n"
-        "with open(os.environ['CURL_CAPTURE'], 'a') as f:\n"
-        "    f.write(json.dumps(args) + '\\n')\n"
-        "print(os.environ['CURL_RESPONSE'])\n"
-    )
+    if not keep_curl:
+        fake_curl.write_text(
+            "#!/usr/bin/env python3\n"
+            "import json, os, sys\n"
+            "args = sys.argv[1:]\n"
+            "with open(os.environ['CURL_CAPTURE'], 'a') as f:\n"
+            "    f.write(json.dumps(args) + '\\n')\n"
+            "print(os.environ['CURL_RESPONSE'])\n"
+        )
     fake_curl.chmod(fake_curl.stat().st_mode | stat.S_IEXEC)
 
     output = tmp_path / "github_output"
