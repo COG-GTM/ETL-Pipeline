@@ -93,7 +93,7 @@ def run_step(tmp_path, name, overrides=None, curl_response=None, keep_curl=False
     )
     result = subprocess.run(
         ["bash", "-e", "-o", "pipefail", "-c", st["run"]],
-        env=env, capture_output=True, text=True, timeout=60,
+        env=env, capture_output=True, text=True, timeout=60, cwd=WORKFLOW.parents[2],
     )
     calls = [json.loads(line) for line in captured.read_text().splitlines()] if captured.exists() else []
     outputs = dict(line.split("=", 1) for line in output.read_text().splitlines() if "=" in line) if output.exists() else {}
@@ -124,6 +124,7 @@ def test_devin_prompt_excludes_pr_controlled_text(tmp_path):
         assert marker not in body, f"{marker} reached the Devin API request"
     assert "#42" in payload["prompt"]
     assert "branch" not in payload
+    assert re.search(r"head\.sha is not [0-9a-f]{40}", payload["prompt"])
 
 
 def test_trigger_step_does_not_receive_untrusted_fields():
