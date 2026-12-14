@@ -6,9 +6,18 @@ from typing import Any
 import pandas as pd
 
 
+PII_SEMANTIC_TYPES = {"email", "phone", "date"}
+PII_NAME_HINTS = (
+    "name", "email", "mail", "phone", "mobile", "fax", "address", "street", "city",
+    "zip", "postal", "postcode", "ssn", "social", "birth", "dob", "passport",
+    "license", "licence", "account", "card", "iban", "tax", "ip_addr",
+)
+
+
 class SourceProfiler:
-    def __init__(self):
+    def __init__(self, include_top_values: bool = False):
         self.profile_results: dict[str, Any] = {}
+        self.include_top_values = include_top_values
 
     def profile_csv(self, file_path: str) -> dict[str, Any]:
         df = pd.read_csv(file_path)
@@ -114,6 +123,7 @@ class SourceProfiler:
         }
 
         non_null = series.dropna()
+        pii_name = any(hint in str(series.name).lower() for hint in PII_NAME_HINTS)
 
         if pd.api.types.is_numeric_dtype(series):
             col_info["stats"] = {
@@ -125,6 +135,9 @@ class SourceProfiler:
                 "zeros": int((non_null == 0).sum()),
                 "negatives": int((non_null < 0).sum()),
             }
+            if pii_name:
+                for key in ("median", "min", "max"):
+                    col_info["stats"].pop(key)
         elif pd.api.types.is_string_dtype(series):
             lengths = non_null.astype(str).str.len()
             col_info["stats"] = {
@@ -137,7 +150,6 @@ class SourceProfiler:
                 col_info["inferred_role"] = "identifier"
             elif col_info["unique_count"] <= 20:
                 col_info["inferred_role"] = "categorical"
-                col_info["top_values"] = non_null.value_counts().head(10).to_dict()
             else:
                 col_info["inferred_role"] = "text"
 
@@ -160,9 +172,18 @@ class SourceProfiler:
             if sample_size > 0 and date_parseable / sample_size > 0.8:
                 col_info["semantic_type"] = "date"
 
+            if (
+                self.include_top_values
+                and col_info["inferred_role"] == "categorical"
+                and col_info.get("semantic_type") not in PII_SEMANTIC_TYPES
+                and not pii_name
+                and not email_pattern.any()
+            ):
+                col_info["top_values"] = non_null.value_counts().head(10).to_dict()
+
         return col_info
 
-    def generate_report(self, profile: dict[str, Any]) -> str:
+    def generate_report(self, profile: dict[str, Any], reveal_top_values: bool = False) -> str:
         lines = []
         lines.append(f"{'='*70}")
         lines.append(f"  SOURCE DATA PROFILE REPORT")
@@ -207,7 +228,11 @@ class SourceProfiler:
                     lines.append(f"    WARNING: {stats['negatives']} negative values detected")
 
             if "top_values" in col_info:
-                lines.append(f"    Top Values: {dict(list(col_info['top_values'].items())[:5])}")
+                top_values = list(col_info["top_values"].items())[:5]
+                if reveal_top_values:
+                    lines.append(f"    Top Values: {dict(top_values)}")
+                else:
+                    lines.append(f"    Top Value Counts (values masked): {[count for _, count in top_values]}")
             lines.append("")
 
         return "\n".join(lines)
