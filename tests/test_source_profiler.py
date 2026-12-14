@@ -57,6 +57,32 @@ class SourceProfilerPiiTest(unittest.TestCase):
         self.assertNotIn("top_values", profile["columns"]["full_name"])
         self.assertIn("top_values", profile["columns"]["segment"])
 
+    def test_opt_in_skips_contact_values_under_neutral_names(self):
+        df = pd.DataFrame({
+            "contact": ["user1@example.com", "user2@example.com", "555-0000", "n/a"] * 3,
+            "callback": ["555-0001", "555-0002", "555-0003"] * 4,
+            "visit_day": ["2024-01-01", "2024-01-02", "2024-01-03"] * 4,
+        })
+        profiler = SourceProfiler(include_top_values=True)
+        profile = profiler._profile_dataframe(df, "synthetic", "csv")
+        text = json.dumps(profile) + profiler.generate_report(profile, reveal_top_values=True)
+
+        for col in df.columns:
+            self.assertNotIn("top_values", profile["columns"][col])
+        self.assertNotIn("example.com", text)
+        self.assertNotIn("555-000", text)
+
+    def test_numeric_pii_columns_omit_raw_values(self):
+        profiler = SourceProfiler()
+        profile = profiler.profile_csv(CUSTOMERS_CSV)
+        zip_codes = pd.read_csv(CUSTOMERS_CSV, dtype=str)["zip_code"].dropna()
+        stats = profile["columns"]["zip_code"]["stats"]
+
+        for key in ("median", "min", "max"):
+            self.assertNotIn(key, stats)
+        report = profiler.generate_report(profile)
+        self.assertEqual([z for z in set(zip_codes) if z in report], [])
+
 
 if __name__ == "__main__":
     unittest.main()

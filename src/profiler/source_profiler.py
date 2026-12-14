@@ -123,6 +123,7 @@ class SourceProfiler:
         }
 
         non_null = series.dropna()
+        pii_name = any(hint in str(series.name).lower() for hint in PII_NAME_HINTS)
 
         if pd.api.types.is_numeric_dtype(series):
             col_info["stats"] = {
@@ -134,6 +135,9 @@ class SourceProfiler:
                 "zeros": int((non_null == 0).sum()),
                 "negatives": int((non_null < 0).sum()),
             }
+            if pii_name:
+                for key in ("median", "min", "max"):
+                    col_info["stats"].pop(key)
         elif pd.api.types.is_string_dtype(series):
             lengths = non_null.astype(str).str.len()
             col_info["stats"] = {
@@ -172,7 +176,8 @@ class SourceProfiler:
                 self.include_top_values
                 and col_info["inferred_role"] == "categorical"
                 and col_info.get("semantic_type") not in PII_SEMANTIC_TYPES
-                and not any(hint in str(series.name).lower() for hint in PII_NAME_HINTS)
+                and not pii_name
+                and not email_pattern.any()
             ):
                 col_info["top_values"] = non_null.value_counts().head(10).to_dict()
 
