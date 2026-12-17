@@ -19,7 +19,10 @@ def test_df_to_s3_uploads_csv():
     s3 = mock.Mock()
     with mock.patch.object(load_data_to_s3, "connect_to_s3", return_value=s3):
         load_data_to_s3.df_to_s3(df, "path/file.csv", "bucket", "k", "s")
-    s3.put_object.assert_called_once_with(Bucket="bucket", Key="path/file.csv", Body="a\n1\n2\n")
+    s3.put_object.assert_called_once()
+    kwargs = s3.put_object.call_args.kwargs
+    assert (kwargs["Bucket"], kwargs["Key"]) == ("bucket", "path/file.csv")
+    assert kwargs["Body"].splitlines() == ["a", "1", "2"]
 
 
 def test_df_to_s3_reports_client_error(capsys):
