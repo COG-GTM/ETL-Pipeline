@@ -37,7 +37,11 @@ from src.domain_learner import DomainKnowledgeBase
 
 DEMO_DIR = os.path.dirname(os.path.abspath(__file__))
 PII_SEMANTIC_TYPES = {"email", "phone"}
-PII_COLUMN_KEYWORDS = ("first_name", "last_name", "full_name", "customer_name", "email", "phone", "address", "ssn", "dob", "birth")
+PII_COLUMN_KEYWORDS = (
+    "firstname", "lastname", "fullname", "customername",
+    "email", "phone", "address", "ssn", "dob", "birth", "zip", "postal",
+)
+PII_QUALITY_DETAIL_KEYS = ("sample_invalid", "potential_inconsistencies", "lower_bound", "upper_bound")
 SAMPLE_DATA_DIR = os.path.join(DEMO_DIR, "sample_data")
 
 BANNER = """
@@ -59,14 +63,18 @@ def section_header(title: str, number: int) -> None:
     print(f"{'#'*80}\n")
 
 
+def is_pii_column(col_name: str, semantic_type: str = None) -> bool:
+    normalized = col_name.lower().replace("_", "")
+    return semantic_type in PII_SEMANTIC_TYPES or any(
+        keyword in normalized for keyword in PII_COLUMN_KEYWORDS
+    )
+
+
 def redact_pii_profile(profile: dict) -> dict:
     """Return a copy of a profile with sample values of PII columns masked for logging."""
     redacted = copy.deepcopy(profile)
     for col_name, col_info in redacted.get("columns", {}).items():
-        is_pii = col_info.get("semantic_type") in PII_SEMANTIC_TYPES or any(
-            keyword in col_name.lower() for keyword in PII_COLUMN_KEYWORDS
-        )
-        if not is_pii:
+        if not is_pii_column(col_name, col_info.get("semantic_type")):
             continue
         if "top_values" in col_info:
             col_info["top_values"] = {
@@ -82,9 +90,12 @@ def redact_quality_samples(report: dict) -> dict:
     """Return a copy of a quality report with raw sample values masked for logging."""
     redacted = copy.deepcopy(report)
     for rule in redacted.get("rules", []):
-        samples = rule.get("details", {}).get("sample_invalid")
-        if samples:
-            rule["details"]["sample_invalid"] = [f"<redacted-{i}>" for i in range(1, len(samples) + 1)]
+        details = rule.get("details", {})
+        if not is_pii_column(str(details.get("column", ""))):
+            continue
+        for key in PII_QUALITY_DETAIL_KEYS:
+            if key in details:
+                details[key] = "<redacted>"
     return redacted
 
 
