@@ -67,6 +67,7 @@ def test_run_demo_end_to_end(monkeypatch, tmp_path, capsys):
     assert "7 sources auto-profiled" in out
     assert "Domain 'e-commerce' auto-detected" in out
     assert "alice.johnson@email.com" not in out
+    assert "555-XXXX" not in out
 
     with open(os.path.join(tmp_path, "domain_knowledge", "domain_knowledge.json")) as f:
         assert json.load(f)["domain"] == "e-commerce"
