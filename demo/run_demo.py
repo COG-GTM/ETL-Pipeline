@@ -64,7 +64,7 @@ def section_header(title: str, number: int) -> None:
 
 
 def is_pii_column(col_name: str, semantic_type: str = None) -> bool:
-    normalized = col_name.lower().replace("_", "")
+    normalized = col_name.lower().replace("_", "").replace(" ", "").replace("-", "")
     return semantic_type in PII_SEMANTIC_TYPES or any(
         keyword in normalized for keyword in PII_COLUMN_KEYWORDS
     )
@@ -390,7 +390,8 @@ def run_demo() -> None:
     print(f"  Shape: {consolidated.shape[0]} rows x {consolidated.shape[1]} columns")
     print(f"  Columns: {', '.join(consolidated.columns[:12])}...")
     print(f"\n  First 5 rows:")
-    print(consolidated.head().to_string(index=False, max_cols=10))
+    preview = consolidated.drop(columns=[c for c in consolidated.columns if is_pii_column(str(c))])
+    print(preview.head().to_string(index=False, max_cols=10))
 
     # =========================================================================
     # FINAL SUMMARY
