@@ -27,7 +27,7 @@ def test_dirty_data_detects_issues():
         "status": ["Done", "Done", "done ", "DONE", "Done", "Done", "Done"],
         "unit_price": [10.0, 10.0, -5.0, 10.0, 11.0, 10.0, 10.0],
         "qty": [1, 1, 1, 1, 1, 1000, 1],
-        "order_date": ["2024-01-01", "2024-01-01", "2999-01-01", "2024-01-02", "2024-01-03", "2024-01-04", "2024-01-01"],
+        "order_date": ["2024-01-01", "2024-01-01", "2200-01-01", "2024-01-02", "2024-01-03", "2024-01-04", "2024-01-01"],
     })
     engine = DataQualityEngine()
     report = engine.run_all_checks(df, "orders")
