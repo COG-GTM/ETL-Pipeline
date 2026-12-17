@@ -18,6 +18,7 @@ Run:
     python -m demo.run_demo
 """
 
+import copy
 import json
 import os
 import sys
@@ -35,6 +36,12 @@ from src.consolidator import DataConsolidator
 from src.domain_learner import DomainKnowledgeBase
 
 DEMO_DIR = os.path.dirname(os.path.abspath(__file__))
+PII_SEMANTIC_TYPES = {"email", "phone"}
+PII_COLUMN_KEYWORDS = (
+    "firstname", "lastname", "fullname", "customername",
+    "email", "phone", "address", "ssn", "dob", "birth", "zip", "postal",
+)
+PII_QUALITY_DETAIL_KEYS = ("sample_invalid", "potential_inconsistencies", "lower_bound", "upper_bound")
 SAMPLE_DATA_DIR = os.path.join(DEMO_DIR, "sample_data")
 
 BANNER = """
@@ -54,6 +61,42 @@ def section_header(title: str, number: int) -> None:
     print(f"\n{'#'*80}")
     print(f"#  PHASE {number}: {title}")
     print(f"{'#'*80}\n")
+
+
+def is_pii_column(col_name: str, semantic_type: str = None) -> bool:
+    normalized = col_name.lower().replace("_", "").replace(" ", "").replace("-", "")
+    return semantic_type in PII_SEMANTIC_TYPES or any(
+        keyword in normalized for keyword in PII_COLUMN_KEYWORDS
+    )
+
+
+def redact_pii_profile(profile: dict) -> dict:
+    """Return a copy of a profile with sample values of PII columns masked for logging."""
+    redacted = copy.deepcopy(profile)
+    for col_name, col_info in redacted.get("columns", {}).items():
+        if not is_pii_column(col_name, col_info.get("semantic_type")):
+            continue
+        if "top_values" in col_info:
+            col_info["top_values"] = {
+                f"<redacted-{i}>": count
+                for i, count in enumerate(col_info["top_values"].values(), start=1)
+            }
+        for key in ("mean", "median", "min", "max"):
+            col_info.get("stats", {}).pop(key, None)
+    return redacted
+
+
+def redact_quality_samples(report: dict) -> dict:
+    """Return a copy of a quality report with raw sample values masked for logging."""
+    redacted = copy.deepcopy(report)
+    for rule in redacted.get("rules", []):
+        details = rule.get("details", {})
+        if not is_pii_column(str(details.get("column", ""))):
+            continue
+        for key in PII_QUALITY_DETAIL_KEYS:
+            if key in details:
+                details[key] = "<redacted>"
+    return redacted
 
 
 def pause(message: str = "Press Enter to continue to the next phase...") -> None:
@@ -106,7 +149,7 @@ def run_demo() -> None:
         print(f"  Profiling: {name} ({os.path.splitext(path)[1].upper()})...")
         profile = profiler.profile_auto(path)
         profiles.append(profile)
-        print(profiler.generate_report(profile))
+        print(profiler.generate_report(redact_pii_profile(profile)))
 
         schema = schema_detector.detect_schema(profile)
         schemas.append(schema)
@@ -149,7 +192,7 @@ def run_demo() -> None:
         df = pd.read_csv(path)
         report = quality_engine.run_all_checks(df, name)
         quality_reports.append(report)
-        print(quality_engine.generate_report(report))
+        print(quality_engine.generate_report(redact_quality_samples(report)))
         print()
 
     pause()
@@ -347,7 +390,8 @@ def run_demo() -> None:
     print(f"  Shape: {consolidated.shape[0]} rows x {consolidated.shape[1]} columns")
     print(f"  Columns: {', '.join(consolidated.columns[:12])}...")
     print(f"\n  First 5 rows:")
-    print(consolidated.head().to_string(index=False, max_cols=10))
+    preview = consolidated.drop(columns=[c for c in consolidated.columns if is_pii_column(str(c))])
+    print(preview.head().to_string(index=False, max_cols=10))
 
     # =========================================================================
     # FINAL SUMMARY
