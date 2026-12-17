@@ -18,6 +18,7 @@ Run:
     python -m demo.run_demo
 """
 
+import copy
 import json
 import os
 import sys
@@ -35,6 +36,8 @@ from src.consolidator import DataConsolidator
 from src.domain_learner import DomainKnowledgeBase
 
 DEMO_DIR = os.path.dirname(os.path.abspath(__file__))
+PII_SEMANTIC_TYPES = {"email", "phone"}
+PII_COLUMN_KEYWORDS = ("name", "email", "phone", "address", "ssn", "dob", "birth")
 SAMPLE_DATA_DIR = os.path.join(DEMO_DIR, "sample_data")
 
 BANNER = """
@@ -54,6 +57,21 @@ def section_header(title: str, number: int) -> None:
     print(f"\n{'#'*80}")
     print(f"#  PHASE {number}: {title}")
     print(f"{'#'*80}\n")
+
+
+def redact_pii_profile(profile: dict) -> dict:
+    """Return a copy of a profile with sample values of PII columns masked for logging."""
+    redacted = copy.deepcopy(profile)
+    for col_name, col_info in redacted.get("columns", {}).items():
+        is_pii = col_info.get("semantic_type") in PII_SEMANTIC_TYPES or any(
+            keyword in col_name.lower() for keyword in PII_COLUMN_KEYWORDS
+        )
+        if is_pii and "top_values" in col_info:
+            col_info["top_values"] = {
+                f"<redacted-{i}>": count
+                for i, count in enumerate(col_info["top_values"].values(), start=1)
+            }
+    return redacted
 
 
 def pause(message: str = "Press Enter to continue to the next phase...") -> None:
@@ -106,7 +124,7 @@ def run_demo() -> None:
         print(f"  Profiling: {name} ({os.path.splitext(path)[1].upper()})...")
         profile = profiler.profile_auto(path)
         profiles.append(profile)
-        print(profiler.generate_report(profile))
+        print(profiler.generate_report(redact_pii_profile(profile)))
 
         schema = schema_detector.detect_schema(profile)
         schemas.append(schema)
