@@ -37,7 +37,7 @@ from src.domain_learner import DomainKnowledgeBase
 
 DEMO_DIR = os.path.dirname(os.path.abspath(__file__))
 PII_SEMANTIC_TYPES = {"email", "phone"}
-PII_COLUMN_KEYWORDS = ("name", "email", "phone", "address", "ssn", "dob", "birth")
+PII_COLUMN_KEYWORDS = ("first_name", "last_name", "full_name", "customer_name", "email", "phone", "address", "ssn", "dob", "birth")
 SAMPLE_DATA_DIR = os.path.join(DEMO_DIR, "sample_data")
 
 BANNER = """
@@ -66,11 +66,25 @@ def redact_pii_profile(profile: dict) -> dict:
         is_pii = col_info.get("semantic_type") in PII_SEMANTIC_TYPES or any(
             keyword in col_name.lower() for keyword in PII_COLUMN_KEYWORDS
         )
-        if is_pii and "top_values" in col_info:
+        if not is_pii:
+            continue
+        if "top_values" in col_info:
             col_info["top_values"] = {
                 f"<redacted-{i}>": count
                 for i, count in enumerate(col_info["top_values"].values(), start=1)
             }
+        for key in ("mean", "median", "min", "max"):
+            col_info.get("stats", {}).pop(key, None)
+    return redacted
+
+
+def redact_quality_samples(report: dict) -> dict:
+    """Return a copy of a quality report with raw sample values masked for logging."""
+    redacted = copy.deepcopy(report)
+    for rule in redacted.get("rules", []):
+        samples = rule.get("details", {}).get("sample_invalid")
+        if samples:
+            rule["details"]["sample_invalid"] = [f"<redacted-{i}>" for i in range(1, len(samples) + 1)]
     return redacted
 
 
@@ -167,7 +181,7 @@ def run_demo() -> None:
         df = pd.read_csv(path)
         report = quality_engine.run_all_checks(df, name)
         quality_reports.append(report)
-        print(quality_engine.generate_report(report))
+        print(quality_engine.generate_report(redact_quality_samples(report)))
         print()
 
     pause()
